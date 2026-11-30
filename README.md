@@ -1,26 +1,29 @@
 # import-prof
 
-Zero-dependency Node.js ESM & CJS startup and import-cost profiler.
+Zero-dependency Node.js ESM & CJS startup and import-cost profiler. See which `import` or `require()` is slowing down your Node.js CLI or app, including top-level evaluation CPU time and not just disk I/O.
 
-See which `import` or `require()` is slowing down your Node.js CLI or app — including top-level evaluation CPU time, not just disk I/O.
+[![npm version](https://img.shields.io/npm/v/import-prof.svg)](https://www.npmjs.com/package/import-prof)
+[![npm downloads](https://img.shields.io/npm/dm/import-prof.svg)](https://www.npmjs.com/package/import-prof)
+[![CI](https://github.com/kyan0045/import-prof/actions/workflows/ci.yml/badge.svg)](https://github.com/kyan0045/import-prof/actions/workflows/ci.yml)
+[![License](https://img.shields.io/github/license/kyan0045/import-prof.svg)](./LICENSE)
+
+## Installation
 
 Requires **Node.js >= 22.15.0**.
 
-## Why
+```bash
+npm i -D import-prof
+```
 
-- Classic tools like `time-require` only hook CommonJS `Module._load` and don't work on native ESM.
-- A plain `module.registerHooks()` `load` hook only measures file reading, missing V8 parse/compile/top-level evaluation (e.g. regex compilation, schema setup).
-- `node --cpu-prof` gives raw flamegraphs rather than a package-level summary or CI regression gate.
+Or run it directly without installing:
 
-`import-prof` combines three built-ins in-process with zero runtime dependencies:
-
-1. `module.registerHooks({ resolve, load })` for ESM/CJS/JSON resolution, load I/O timing, byte sizes, and the import graph.
-2. `Module._load` wrapping for exact synchronous CJS self/inclusive timing and `require(esm)` edges.
-3. `node:inspector` CPU sampling (`Profiler.start` / `Profiler.stop`) to attribute V8 parse and top-level evaluation CPU time back to each package, while separating profiler self-overhead (`node:inspector`).
+```bash
+npx import-prof ./dist/cli.js --help
+```
 
 ## Usage
 
-```sh
+```bash
 npx import-prof ./dist/cli.js --help
 ```
 
@@ -68,7 +71,7 @@ Package Import Tree (top chains):
 | `--node-arg <flag>` | Pass a Node.js CLI flag to the target process (repeatable) |
 | `--stop-after <ms>` | Flush profile and exit after `<ms>` ms (useful for servers) |
 
-## Programmatic API
+### Programmatic API
 
 ```ts
 import { profileScript, formatReport, diffReports, mergeReports } from "import-prof";
@@ -84,12 +87,35 @@ if (report) {
 
 `profileScript` also accepts `stopAfterMs` to automatically flush and exit long-running processes.
 
+## How It Works
+
+- Classic tools like `time-require` only hook CommonJS `Module._load` and don't work on native ESM.
+- A plain `module.registerHooks()` `load` hook only measures file reading, missing V8 parse/compile/top-level evaluation (e.g. regex compilation, schema setup).
+- `node --cpu-prof` gives raw flamegraphs rather than a package-level summary or CI regression gate.
+
+`import-prof` combines three built-ins in-process with zero runtime dependencies:
+
+1. `module.registerHooks({ resolve, load })` for ESM/CJS/JSON resolution, load I/O timing, byte sizes, and the import graph.
+2. `Module._load` wrapping for exact synchronous CJS self/inclusive timing and `require(esm)` edges.
+3. `node:inspector` CPU sampling (`Profiler.start` / `Profiler.stop`) to attribute V8 parse and top-level evaluation CPU time back to each package, while separating profiler self-overhead (`node:inspector`).
+
 ## Caveats
 
 - **Profiles until process exit:** `import-prof` flushes its report on process `exit`, `SIGINT`, or `SIGTERM`. For long-running servers, pass `--stop-after <ms>` (or press `Ctrl+C`), or profile a short-lived entrypoint that imports your app and exits.
 - **Sampling variance:** V8 CPU profiling uses time-based sampling (default `100 µs`). Very fast modules (< 1 ms) may show `0.00ms` eval CPU simply because no sample landed in them. Use `--runs <n>` to average across multiple runs.
-- **Profiler overhead:** Attaching `node:inspector` and `registerHooks` adds fixed startup overhead (~60–100 ms on small scripts). Use `--diff` against a baseline collected with `import-prof` rather than comparing profiled wall time to unprofiled `node` wall time.
+- **Profiler overhead:** Attaching `node:inspector` and `registerHooks` adds fixed startup overhead (~60-100 ms on small scripts). Use `--diff` against a baseline collected with `import-prof` rather than comparing profiled wall time to unprofiled `node` wall time.
+
+## Links
+
+- [NPM](https://www.npmjs.com/package/import-prof)
+- [GitHub](https://github.com/kyan0045/import-prof)
+
+## Contributing
+
+Pull requests are always welcome. For major changes, please open an issue first to discuss what you would like to change.
+
+Please make sure to update tests as appropriate.
 
 ## License
 
-GPL-3.0-or-later © 2026 Kyan Bosman
+[GPL-3.0-or-later](https://www.gnu.org/licenses/gpl-3.0.en.html) © 2026 Kyan Bosman
