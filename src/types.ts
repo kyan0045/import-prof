@@ -37,6 +37,7 @@ export interface CpuProfile {
 
 export interface RawProfilePayload {
   wallMs?: number;
+  entryUrl?: string;
   preloadDirUrl?: string;
   modules?: RawModuleEntry[];
   edges?: ImportEdge[];
@@ -80,14 +81,17 @@ export interface ReportSummary {
   cjsCount: number;
   jsonCount: number;
   builtinCount: number;
+  otherCount: number;
   resolveMs: number;
   loadMs: number;
   evalCpuMs: number;
+  builtinEvalCpuMs: number;
   gcMs: number;
   profilerOverheadMs: number;
 }
 
 export interface ProfileReport {
+  entryUrl?: string;
   summary: ReportSummary;
   packages: PackageMetrics[];
   modules: ModuleMetrics[];

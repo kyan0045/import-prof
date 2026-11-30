@@ -88,14 +88,15 @@ export function formatReport(report: ProfileReport, options: FormatOptions = {})
 
   const lines: string[] = [];
   const runsLabel = summary.runs && summary.runs > 1 ? ` (avg of ${summary.runs} runs)` : "";
+  const otherLabel = summary.otherCount > 0 ? `, ${summary.otherCount} other` : "";
   lines.push(
     `Startup: ${fmtMs(summary.wallMs)} wall${runsLabel} | ${summary.moduleCount} modules (` +
-      `${summary.esmCount} ESM, ${summary.cjsCount} CJS, ${summary.jsonCount} JSON, ${summary.builtinCount} built-in)`,
+      `${summary.esmCount} ESM, ${summary.cjsCount} CJS, ${summary.jsonCount} JSON, ${summary.builtinCount} built-in${otherLabel})`,
   );
   lines.push(
     `Breakdown: resolve ${fmtMs(summary.resolveMs)} | load I/O ${fmtMs(summary.loadMs)} | ` +
-      `eval CPU ${fmtMs(summary.evalCpuMs)} | GC ${fmtMs(summary.gcMs)} | ` +
-      `profiler ${fmtMs(summary.profilerOverheadMs)}`,
+      `eval CPU ${fmtMs(summary.evalCpuMs)} | node internals ${fmtMs(summary.builtinEvalCpuMs)} | ` +
+      `GC ${fmtMs(summary.gcMs)} | profiler ${fmtMs(summary.profilerOverheadMs)}`,
   );
   lines.push("");
 
@@ -181,28 +182,46 @@ export function formatReport(report: ProfileReport, options: FormatOptions = {})
     }
 
     const visited = new Set<string>();
-    const walk = (pkgName: string, prefix: string, isLast: boolean, depth: number): void => {
+    const walk = (
+      pkgName: string,
+      prefix: string,
+      isLast: boolean,
+      depth: number,
+      ancestors: Set<string>,
+    ): void => {
       const cost = pkgCost.get(pkgName) ?? 0;
       const connector = depth === 0 ? "" : isLast ? "└─ " : "├─ ";
       const hasChildren = (pkgAdj.get(pkgName)?.size ?? 0) > 0;
+      if (ancestors.has(pkgName)) {
+        lines.push(`${prefix}${connector}${pkgName} (${fmtMs(cost)}) (cycle)`);
+        return;
+      }
       const seenBefore = visited.has(pkgName);
       const suffix = seenBefore && hasChildren ? " (see above)" : "";
       lines.push(`${prefix}${connector}${pkgName} (${fmtMs(cost)})${suffix}`);
       if (depth >= 4 || seenBefore) return;
       visited.add(pkgName);
 
+      const nextAncestors = new Set(ancestors);
+      nextAncestors.add(pkgName);
       const children = Array.from(pkgAdj.get(pkgName) ?? [])
         .sort((a, b) => (pkgCost.get(b) ?? 0) - (pkgCost.get(a) ?? 0))
         .slice(0, top);
       const nextPrefix = depth === 0 ? "" : prefix + (isLast ? "   " : "│  ");
       children.forEach((child, idx) => {
-        walk(child, nextPrefix, idx === children.length - 1, depth + 1);
+        walk(child, nextPrefix, idx === children.length - 1, depth + 1, nextAncestors);
       });
     };
 
-    const rootPkg = pkgAdj.has("(app)") ? "(app)" : packages[0]?.name;
+    const entryPkg = report.entryUrl ? extractPackageName(report.entryUrl) : undefined;
+    const firstVisiblePkg = (
+      includeBuiltins ? packages : packages.filter((p) => !isBuiltinUrl(p.name))
+    )[0]?.name;
+    const rootPkg =
+      (entryPkg && (pkgAdj.has(entryPkg) || pkgCost.has(entryPkg)) ? entryPkg : undefined) ??
+      (pkgAdj.has("(app)") ? "(app)" : firstVisiblePkg);
     if (rootPkg) {
-      walk(rootPkg, "", true, 0);
+      walk(rootPkg, "", true, 0, new Set());
     }
   }
 

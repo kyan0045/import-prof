@@ -284,21 +284,28 @@ export function aggregateReport(rawProfile: RawProfilePayload, cwd = process.cwd
   let cjsCount = 0;
   let jsonCount = 0;
   let builtinCount = 0;
+  let otherCount = 0;
   let totalResolveMs = 0;
   let totalLoadMs = 0;
   let totalEvalCpuMs = 0;
+  let builtinEvalCpuMs = 0;
 
   const modules: ModuleMetrics[] = [];
   for (const mod of moduleMap.values()) {
     mod.totalCostMs = mod.resolveMs + mod.loadMs + mod.evalSelfMs;
     totalResolveMs += mod.resolveMs;
     totalLoadMs += mod.loadMs;
-    totalEvalCpuMs += mod.evalSelfMs;
+    if (isBuiltinUrl(mod.url)) {
+      builtinEvalCpuMs += mod.evalSelfMs;
+    } else {
+      totalEvalCpuMs += mod.evalSelfMs;
+    }
 
     if (mod.format === "module" || mod.format === "module-typescript") esmCount++;
     else if (mod.format === "commonjs" || mod.format === "commonjs-typescript") cjsCount++;
     else if (mod.format === "json") jsonCount++;
     else if (mod.format === "builtin" || mod.url.startsWith("node:")) builtinCount++;
+    else otherCount++;
 
     modules.push(mod);
   }
@@ -367,6 +374,7 @@ export function aggregateReport(rawProfile: RawProfilePayload, cwd = process.cwd
     });
 
   return {
+    ...(rawProfile.entryUrl ? { entryUrl: rawProfile.entryUrl } : {}),
     summary: {
       wallMs: rawProfile.wallMs ?? 0,
       moduleCount: modules.length,
@@ -374,9 +382,11 @@ export function aggregateReport(rawProfile: RawProfilePayload, cwd = process.cwd
       cjsCount,
       jsonCount,
       builtinCount,
+      otherCount,
       resolveMs: totalResolveMs,
       loadMs: totalLoadMs,
       evalCpuMs: totalEvalCpuMs,
+      builtinEvalCpuMs,
       gcMs: cpu.gcMs,
       profilerOverheadMs: cpu.profilerOverheadMs,
     },
@@ -478,9 +488,11 @@ export function mergeReports(reports: ProfileReport[]): ProfileReport {
   let cjsCount = 0;
   let jsonCount = 0;
   let builtinCount = 0;
+  let otherCount = 0;
   let totalResolveMs = 0;
   let totalLoadMs = 0;
   let totalEvalCpuMs = 0;
+  let builtinEvalCpuMs = 0;
 
   const modules: ModuleMetrics[] = [];
   for (const mod of modMap.values()) {
@@ -494,12 +506,17 @@ export function mergeReports(reports: ProfileReport[]): ProfileReport {
 
     totalResolveMs += mod.resolveMs;
     totalLoadMs += mod.loadMs;
-    totalEvalCpuMs += mod.evalSelfMs;
+    if (isBuiltinUrl(mod.url)) {
+      builtinEvalCpuMs += mod.evalSelfMs;
+    } else {
+      totalEvalCpuMs += mod.evalSelfMs;
+    }
 
     if (mod.format === "module" || mod.format === "module-typescript") esmCount++;
     else if (mod.format === "commonjs" || mod.format === "commonjs-typescript") cjsCount++;
     else if (mod.format === "json") jsonCount++;
     else if (mod.format === "builtin" || mod.url.startsWith("node:")) builtinCount++;
+    else otherCount++;
 
     modules.push(mod);
   }
@@ -566,7 +583,10 @@ export function mergeReports(reports: ProfileReport[]): ProfileReport {
   const gcMs = reports.reduce((acc, r) => acc + r.summary.gcMs, 0) / n;
   const profilerOverheadMs = reports.reduce((acc, r) => acc + r.summary.profilerOverheadMs, 0) / n;
 
+  const entryUrl = reports.find((r) => r.entryUrl)?.entryUrl;
+
   return {
+    ...(entryUrl ? { entryUrl } : {}),
     summary: {
       runs: n,
       wallMs,
@@ -575,9 +595,11 @@ export function mergeReports(reports: ProfileReport[]): ProfileReport {
       cjsCount,
       jsonCount,
       builtinCount,
+      otherCount,
       resolveMs: totalResolveMs,
       loadMs: totalLoadMs,
       evalCpuMs: totalEvalCpuMs,
+      builtinEvalCpuMs,
       gcMs,
       profilerOverheadMs,
     },

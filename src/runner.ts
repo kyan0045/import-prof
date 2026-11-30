@@ -3,6 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { performance } from "node:perf_hooks";
+import { pathToFileURL } from "node:url";
 import { aggregateReport, mergeReports } from "./aggregate.js";
 import type {
   ProfileOptions,
@@ -82,6 +83,9 @@ function runOnce(
 
   if (!rawProfile.wallMs) {
     rawProfile.wallMs = outerWallMs;
+  }
+  if (!rawProfile.entryUrl) {
+    rawProfile.entryUrl = pathToFileURL(path.resolve(cwd, scriptPath)).href;
   }
 
   const report = aggregateReport(rawProfile, cwd);

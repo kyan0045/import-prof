@@ -135,6 +135,14 @@ test("CLI --json profiles demo-app ESM, CJS, scoped barrel, and require(esm)", (
   const report = JSON.parse(res.stdout);
   assert.ok(report.summary.wallMs > 0);
   assert.ok(report.summary.profilerOverheadMs >= 0);
+  assert.equal(
+    report.summary.esmCount +
+      report.summary.cjsCount +
+      report.summary.jsonCount +
+      report.summary.builtinCount +
+      report.summary.otherCount,
+    report.summary.moduleCount,
+  );
 
   const byPkg = new Map(report.packages.map((p) => [p.name, p]));
   assert.equal(byPkg.has("node:inspector"), false);
@@ -171,6 +179,81 @@ test("CLI default output hides built-ins, --builtins shows them, --pkg drills do
   assert.equal(pkgRes.status, 0, pkgRes.stderr);
   assert.match(pkgRes.stdout, /Files in @scoped\/barrel-pkg/);
   assert.match(pkgRes.stdout, /and \d+ more files/);
+});
+
+test("aggregateReport splits builtinEvalCpuMs, counts otherCount, and formatReport roots tree at entryUrl package", () => {
+  const report = aggregateReport({
+    wallMs: 60,
+    entryUrl: "file:///app/node_modules/eslint/bin/eslint.js",
+    modules: [
+      {
+        url: "file:///app/node_modules/eslint/bin/eslint.js",
+        format: "unknown",
+        resolveMs: 1,
+        loadMs: 1,
+        bytes: 50,
+      },
+      {
+        url: "file:///app/node_modules/uri-js/index.js",
+        format: "commonjs",
+        resolveMs: 1,
+        loadMs: 1,
+        bytes: 100,
+      },
+      {
+        url: "node:internal/modules/cjs/loader",
+        format: "builtin",
+        resolveMs: 0,
+        loadMs: 0,
+        bytes: 0,
+      },
+    ],
+    edges: [
+      {
+        from: "file:///app/node_modules/eslint/bin/eslint.js",
+        to: "file:///app/node_modules/uri-js/index.js",
+      },
+      {
+        from: "file:///app/node_modules/eslint/bin/eslint.js",
+        to: "node:internal/modules/cjs/loader",
+      },
+    ],
+    cpuProfile: {
+      nodes: [
+        { id: 1, callFrame: { functionName: "(root)", url: "" }, children: [2, 3] },
+        {
+          id: 2,
+          callFrame: { functionName: "parse", url: "file:///app/node_modules/uri-js/index.js" },
+          children: [],
+        },
+        {
+          id: 3,
+          callFrame: { functionName: "load", url: "node:internal/modules/cjs/loader" },
+          children: [],
+        },
+      ],
+      samples: [2, 3],
+      timeDeltas: [12000, 40000],
+    },
+  });
+
+  assert.equal(report.summary.otherCount, 1);
+  assert.equal(
+    report.summary.esmCount +
+      report.summary.cjsCount +
+      report.summary.jsonCount +
+      report.summary.builtinCount +
+      report.summary.otherCount,
+    report.summary.moduleCount,
+  );
+  assert.equal(report.summary.evalCpuMs, 12);
+  assert.equal(report.summary.builtinEvalCpuMs, 40);
+
+  const formatted = formatReport(report, { tree: true });
+  assert.match(formatted, /1 other/);
+  assert.match(formatted, /eval CPU 12\.00ms \| node internals 40\.00ms/);
+  assert.match(formatted, /Package Import Tree \(top chains\):\neslint \(/);
+  assert.doesNotMatch(formatted, /Package Import Tree \(top chains\):\nnode:internal/);
 });
 
 test("CLI --save, --diff, --max-regression, --budget, and --tree work end-to-end", () => {
