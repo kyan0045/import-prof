@@ -1,0 +1,1 @@
+export const m06 = 6;

@@ -1,0 +1,60 @@
+{
+  "name": "import-prof",
+  "version": "0.1.0",
+  "description": "Zero-dependency Node.js ESM & CJS startup and import-cost profiler",
+  "keywords": [
+    "nodejs",
+    "esm",
+    "commonjs",
+    "profiler",
+    "startup",
+    "performance",
+    "import",
+    "require",
+    "cli"
+  ],
+  "license": "GPL-3.0-or-later",
+  "author": "Kyan Bosman <git@kyanbosman.com>",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/kyan0045/import-prof.git"
+  },
+  "homepage": "https://github.com/kyan0045/import-prof#readme",
+  "bugs": {
+    "url": "https://github.com/kyan0045/import-prof/issues"
+  },
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "bin": {
+    "import-prof": "./dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=22.15.0"
+  },
+  "dependencies": {},
+  "devDependencies": {
+    "@biomejs/biome": "^1.9.4",
+    "@types/node": "^22.15.0",
+    "typescript": "^5.8.3"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc --noEmit",
+    "lint": "biome check src test",
+    "format": "biome check --write src test",
+    "test": "npm run build && node --test test/*.test.mjs",
+    "prepack": "npm run build"
+  }
+}
